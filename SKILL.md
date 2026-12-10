@@ -26,16 +26,14 @@
 ## דיפלוי
 
 ```bash
-# שמירת קוד בלבד — לא מעדכן האתר החי!
+# דיפלוי — push ל-main מעדכן את האתר החי אוטומטית
 git add . && git commit -m "..." && git push
-
-# עדכון האתר החי
-npm run deploy
 ```
 
-- `npm run deploy` = build (Vite) + gh-pages → מעדכן האתר
-- `git push` בלבד = שומר קוד ב-GitHub, לא מעדכן האתר
-- GitHub Actions **מושבת** — דיפלוי ידני בלבד
+- **GitHub Actions פעיל** — `.github/workflows/deploy.yml` רץ על כל push ל-`main`: build (Vite) ומפרסם ל-branch `gh-pages` (תוך כדקה)
+- כל push ל-`main` = דיפלוי לאתר החי. אין "שמירת קוד בלבד" על main; לעבודה שלא מוכנה לעלות — branch נפרד
+- Claude עם גישת GitHub עושה commit + push ישירות, בלי צורך בתיקייה המקומית
+- `npm run deploy` (build + gh-pages מקומי) נשאר כגיבוי ידני בלבד
 - `vite.config.js`: `base: '/agnon/'`
 - כל קובץ מ-`public/` נגיש דרך `import.meta.env.BASE_URL + 'שם_קובץ'`
 
@@ -729,7 +727,7 @@ $$);
 
 8. **timestamps** — requests מעדכן inprogress_at ו-done_at בכל שינוי סטטוס
 
-9. **GitHub Actions מושבת** — דיפלוי רק עם `npm run deploy`
+9. **GitHub Actions פעיל** — כל push ל-`main` מפרסם את האתר אוטומטית; `npm run deploy` הוא גיבוי ידני
 
 ---
 
