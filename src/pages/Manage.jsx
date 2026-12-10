@@ -9,7 +9,7 @@ export default function Manage() {
 
         <div className="section-label">📞 יצירת קשר</div>
 
-        <a href="tel:0364440424" className="contact-card">
+        <a href="tel:036440424" className="contact-card">
           <div className="contact-icon" style={{background:'linear-gradient(135deg,#0f2540,#2a5a8c)'}}>🏢</div>
           <div className="contact-info">
             <div className="contact-label">משרד HIGH TOWER</div>
