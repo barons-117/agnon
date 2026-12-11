@@ -39,29 +39,61 @@ export default function AdminDashboard({ userRole, onNavigate }) {
   const [pendingRes, setPendingRes]   = useState(0)
   const [period, setPeriod]           = useState('week')
   const [loading, setLoading]         = useState(true)
+  const [loadError, setLoadError]     = useState(false)
 
   useEffect(() => { load() }, [])
 
+  // If the server is slow or a query fails, stop waiting after 20 seconds
+  // and show a message with a retry button instead of "טוען..." forever.
   const load = async () => {
     setLoading(true)
-    const [reqRes, bookRes, noticeRes, prosRes, gateRes, resRes] = await Promise.all([
-      supabase.from('requests').select('*'),
-      supabase.from('room_bookings').select('*'),
-      supabase.from('notices').select('*'),
-      supabase.from('pro_recommendations').select('id', { count: 'exact' }).eq('status', 'pending'),
-      supabase.from('gate_phone_requests').select('id', { count: 'exact' }).eq('status', 'pending'),
-      supabase.from('profile_update_requests').select('id', { count: 'exact' }).eq('status', 'pending'),
-    ])
-    setRequests(reqRes.data || [])
-    setBookings(bookRes.data || [])
-    setNotices(noticeRes.data || [])
-    setPendingPros(prosRes.count || 0)
-    setPendingGate(gateRes.count || 0)
-    setPendingRes(resRes.count || 0)
-    setLoading(false)
+    setLoadError(false)
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 20000)
+    try {
+      const [reqRes, bookRes, noticeRes, prosRes, gateRes, resRes] = await Promise.all([
+        supabase.from('requests').select('*').abortSignal(ctrl.signal),
+        supabase.from('room_bookings').select('*').abortSignal(ctrl.signal),
+        supabase.from('notices').select('*').abortSignal(ctrl.signal),
+        supabase.from('pro_recommendations').select('id', { count: 'exact' }).eq('status', 'pending').abortSignal(ctrl.signal),
+        supabase.from('gate_phone_requests').select('id', { count: 'exact' }).eq('status', 'pending').abortSignal(ctrl.signal),
+        supabase.from('profile_update_requests').select('id', { count: 'exact' }).eq('status', 'pending').abortSignal(ctrl.signal),
+      ])
+      const results = [reqRes, bookRes, noticeRes, prosRes, gateRes, resRes]
+      if (results.some(r => r.error)) {
+        console.error('Dashboard load errors:', results.map(r => r.error).filter(Boolean))
+        setLoadError(true)
+      }
+      setRequests(reqRes.data || [])
+      setBookings(bookRes.data || [])
+      setNotices(noticeRes.data || [])
+      setPendingPros(prosRes.count || 0)
+      setPendingGate(gateRes.count || 0)
+      setPendingRes(resRes.count || 0)
+    } catch (err) {
+      console.error('Dashboard load failed:', err)
+      setLoadError(true)
+    } finally {
+      clearTimeout(timer)
+      setLoading(false)
+    }
   }
 
   if (loading) return <div style={{color:'var(--muted)', padding:'20px'}}>טוען...</div>
+
+  const errorBanner = loadError && (
+    <div style={{...cardStyle({ border:'1.5px solid #f2b8b8', background:'#fff5f5' }),
+      display:'flex', justifyContent:'space-between', alignItems:'center', gap:'12px'}}>
+      <div style={{fontSize:'13px', color:'#a03030'}}>
+        חלק מהנתונים לא נטענו (השרת איטי או לא זמין). המספרים בדשבורד עשויים להיות חלקיים.
+      </div>
+      <button onClick={load} style={{
+        background:'#e05555', border:'none', borderRadius:'100px',
+        padding:'7px 14px', fontSize:'12px', cursor:'pointer',
+        fontFamily:'Heebo, sans-serif', fontWeight:'700', color:'white', whiteSpace:'nowrap'
+      }}>נסה שוב</button>
+    </div>
+  )
 
   // ── Requests ──
   const newReqs    = requests.filter(r => r.status === 'new' || !r.status)
@@ -122,6 +154,7 @@ export default function AdminDashboard({ userRole, onNavigate }) {
   return (
     <div>
       <div style={{fontWeight:'700', fontSize:'16px', color:'var(--primary)', marginBottom:'16px'}}>דשבורד</div>
+      {errorBanner}
 
       {/* ── Card 1: Requests ── */}
       <div style={cardStyle()}>
