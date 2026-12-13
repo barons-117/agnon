@@ -46,14 +46,16 @@ export default function GatePhoneForm() {
       setStatus('missing'); return
     }
     setStatus('sending')
-    const { data, error } = await supabase.from('gate_phone_requests').insert([{
+    const data = {
       building: parseInt(building),
       apt: parseInt(apt),
       floor,
       entries: validEntries,
       email: email.trim() || null,
       notes: notes.trim() || null,
-    }]).select().single()
+    }
+    // no .select(): visitors may add a request but not read requests back
+    const { error } = await supabase.from('gate_phone_requests').insert([data])
     if (error) { setStatus('error'); return }
     try { await sendGatePhoneRequestEmail(data) } catch(e) { console.warn(e) }
     setStatus('success')

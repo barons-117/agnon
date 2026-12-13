@@ -8,6 +8,20 @@ const btn = (extra = {}) => ({
   padding: '7px 14px', fontSize: '13px', fontWeight: '600', cursor: 'pointer', ...extra
 })
 function clean(v) { return v === null || v === undefined ? '' : String(v) }
+// Same mask as public.mask_resident_name(): first name + initial of last name ("דנה כ.")
+function maskName(n) {
+  if (n === null || n === undefined) return null
+  const parts = String(n).trim().split(/\s+/)
+  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`
+}
+// Delete the resident a replace request points at. Requests store the masked name
+// (older ones the full name), so match either form and delete by id.
+async function deleteReplacedResident(building, apt, role, label) {
+  const { data } = await supabase.from('residents').select('id, name')
+    .eq('building', building).eq('apt', apt).eq('role', role)
+  const ids = (data || []).filter(r => r.name === label || maskName(r.name) === label).map(r => r.id)
+  if (ids.length > 0) await supabase.from('residents').delete().in('id', ids)
+}
 // Remove trailing .0 from numbers like "138.0" → "138"
 function fmtNum(v) {
   if (!v) return ''
@@ -968,9 +982,7 @@ export default function AdminApartments() {
 
     if (req.request_type === 'replace_tenant' || req.request_type === 'replace_owner') {
       if (req.replace_tenant_name) {
-        await supabase.from('residents').delete()
-          .eq('building', req.building).eq('apt', req.apt)
-          .eq('role', role).eq('name', req.replace_tenant_name)
+        await deleteReplacedResident(req.building, req.apt, role, req.replace_tenant_name)
       } else {
         await supabase.from('residents').delete()
           .eq('building', req.building).eq('apt', req.apt).eq('role', role)
@@ -998,9 +1010,7 @@ export default function AdminApartments() {
     // Step 1: DELETE — once for the whole group (only for replace_*)
     if (first.request_type === 'replace_tenant' || first.request_type === 'replace_owner') {
       if (first.replace_tenant_name) {
-        await supabase.from('residents').delete()
-          .eq('building', first.building).eq('apt', first.apt)
-          .eq('role', role).eq('name', first.replace_tenant_name)
+        await deleteReplacedResident(first.building, first.apt, role, first.replace_tenant_name)
       } else {
         await supabase.from('residents').delete()
           .eq('building', first.building).eq('apt', first.apt).eq('role', role)

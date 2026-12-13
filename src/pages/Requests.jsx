@@ -31,10 +31,15 @@ export default function Requests() {
       }
     }
 
-    const { data, error } = await supabase.from('requests')
-      .insert([{ ...form, file_url, status: 'new' }]).select().single()
+    // insert through a function that returns only the new id, so visitors can't read other requests
+    const { data: newId, error } = await supabase.rpc('submit_request', {
+      p_name: form.name, p_phone: form.phone, p_email: form.email,
+      p_building: String(form.building), p_apartment: String(form.apartment),
+      p_content: form.content, p_file_url: file_url || null,
+    })
 
     if (error) { setStatus('error'); return }
+    const data = { ...form, file_url, status: 'new', id: newId }
     try { await sendNewRequestEmail(data) } catch(e) { console.warn(e) }
     setStatus('success')
     setForm({ name: '', phone: '', email: '', building: '', apartment: '', content: '' })
